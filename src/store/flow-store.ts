@@ -50,11 +50,120 @@ interface FlowStore {
   deleteElements: (nodes: RFNode[], edges: RFEdge[]) => void;
 }
 
+// ── Default flow: AI customer support agent ─────────────────────────
+const defaultNodes: RFNode[] = [
+  {
+    id: 'welcome',
+    type: 'custom',
+    position: { x: 400, y: 0 },
+    data: {
+      label: 'welcome',
+      description: 'Greet the caller and identify intent',
+      prompt: 'Hello! Welcome to Acme Support. How can I help you today? I can assist with billing, technical issues, or account management.',
+      isStart: true,
+      hasError: false,
+      isDisconnected: false,
+    },
+  },
+  {
+    id: 'billing_inquiry',
+    type: 'custom',
+    position: { x: 50, y: 200 },
+    data: {
+      label: 'billing_inquiry',
+      description: 'Handle billing and payment questions',
+      prompt: 'I can help with billing. Could you tell me more — are you looking to check your balance, update payment method, or dispute a charge?',
+      isStart: false,
+      hasError: false,
+      isDisconnected: false,
+    },
+  },
+  {
+    id: 'tech_support',
+    type: 'custom',
+    position: { x: 400, y: 200 },
+    data: {
+      label: 'tech_support',
+      description: 'Diagnose and resolve technical issues',
+      prompt: 'Let me help you troubleshoot. Can you describe the issue? For example: app crashes, login problems, slow performance, or connectivity issues.',
+      isStart: false,
+      hasError: false,
+      isDisconnected: false,
+    },
+  },
+  {
+    id: 'account_mgmt',
+    type: 'custom',
+    position: { x: 750, y: 200 },
+    data: {
+      label: 'account_mgmt',
+      description: 'Manage account settings and profile',
+      prompt: 'Sure, I can help with your account. Would you like to update your profile, change your password, manage notifications, or delete your account?',
+      isStart: false,
+      hasError: false,
+      isDisconnected: false,
+    },
+  },
+  {
+    id: 'escalate',
+    type: 'custom',
+    position: { x: 150, y: 430 },
+    data: {
+      label: 'escalate',
+      description: 'Transfer to a human agent for complex cases',
+      prompt: 'I understand this needs more attention. Let me connect you with a specialist. Please hold for a moment while I transfer you.',
+      isStart: false,
+      hasError: false,
+      isDisconnected: false,
+    },
+  },
+  {
+    id: 'collect_feedback',
+    type: 'custom',
+    position: { x: 500, y: 430 },
+    data: {
+      label: 'collect_feedback',
+      description: 'Gather customer satisfaction feedback',
+      prompt: 'Before we wrap up — on a scale of 1 to 5, how satisfied are you with the support you received today?',
+      isStart: false,
+      hasError: false,
+      isDisconnected: false,
+    },
+  },
+  {
+    id: 'farewell',
+    type: 'custom',
+    position: { x: 400, y: 640 },
+    data: {
+      label: 'farewell',
+      description: 'End the conversation gracefully',
+      prompt: 'Thank you for contacting Acme Support! If you need anything else, don\'t hesitate to reach out. Have a great day!',
+      isStart: false,
+      hasError: false,
+      isDisconnected: false,
+    },
+  },
+];
+
+const defaultEdges: RFEdge[] = [
+  { id: 'e-welcome-billing', source: 'welcome', target: 'billing_inquiry', type: 'condition', data: { condition: 'user mentions billing or payment', parameters: {} } },
+  { id: 'e-welcome-tech', source: 'welcome', target: 'tech_support', type: 'condition', data: { condition: 'user reports a technical issue', parameters: {} } },
+  { id: 'e-welcome-account', source: 'welcome', target: 'account_mgmt', type: 'condition', data: { condition: 'user asks about account settings', parameters: {} } },
+  { id: 'e-billing-escalate', source: 'billing_inquiry', target: 'escalate', type: 'condition', data: { condition: 'issue is complex or unresolved', parameters: {} } },
+  { id: 'e-billing-feedback', source: 'billing_inquiry', target: 'collect_feedback', type: 'condition', data: { condition: 'issue resolved successfully', parameters: {} } },
+  { id: 'e-tech-escalate', source: 'tech_support', target: 'escalate', type: 'condition', data: { condition: 'troubleshooting fails after 2 attempts', parameters: {} } },
+  { id: 'e-tech-feedback', source: 'tech_support', target: 'collect_feedback', type: 'condition', data: { condition: 'issue resolved successfully', parameters: {} } },
+  { id: 'e-account-feedback', source: 'account_mgmt', target: 'collect_feedback', type: 'condition', data: { condition: 'changes completed', parameters: {} } },
+  { id: 'e-escalate-farewell', source: 'escalate', target: 'farewell', type: 'condition', data: { condition: 'agent transfer complete', parameters: {} } },
+  { id: 'e-feedback-farewell', source: 'collect_feedback', target: 'farewell', type: 'condition', data: { condition: 'feedback received', parameters: {} } },
+];
+// ─────────────────────────────────────────────────────────────────────
+
 export const useFlowStore = create<FlowStore>((set, get) => ({
-  nodes: [],
-  edges: [],
+  nodes: defaultNodes,
+  edges: defaultEdges,
   selectedNodeId: null,
-  startNodeId: null,
+  startNodeId: 'welcome',
 
   onNodesChange: (changes) => {
     set({ nodes: applyNodeChanges(changes, get().nodes) });

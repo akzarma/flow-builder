@@ -60,6 +60,7 @@ export function FlowCanvas() {
           animated: false,
         }}
         fitView
+        fitViewOptions={{ padding: 0.3, maxZoom: 1 }}
         deleteKeyCode={['Delete', 'Backspace']}
         className="bg-canvas"
       >
