@@ -2,7 +2,7 @@
 
 A single-page application for visually constructing node-based flows and exporting them as JSON. Built as a frontend assignment for Bolna.
 
-**Live demo:** _(deployment URL will be added after deploy)_
+**Live demo:** https://flow-builder-nu.vercel.app
 
 ---
 
