@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { temporal } from 'zundo';
 import {
   type Node,
   type Edge,
@@ -48,96 +49,126 @@ interface FlowStore {
 
   // React Flow delete handler
   deleteElements: (nodes: RFNode[], edges: RFEdge[]) => void;
+
+  // Persistence
+  saveToLocalStorage: () => void;
+  loadFromLocalStorage: () => boolean;
 }
 
-// ── Default flow: AI customer support agent ─────────────────────────
+// ── Default flow: Bolna Voice AI — E-commerce Order & Support Agent ──
 const defaultNodes: RFNode[] = [
   {
-    id: 'welcome',
+    id: 'greet_caller',
     type: 'custom',
-    position: { x: 400, y: 0 },
+    position: { x: 520, y: 0 },
     data: {
-      label: 'welcome',
-      description: 'Greet the caller and identify intent',
-      prompt: 'Hello! Welcome to Acme Support. How can I help you today? I can assist with billing, technical issues, or account management.',
+      label: 'greet_caller',
+      description: 'Answer inbound call and detect language preference',
+      prompt: 'Namaste! Welcome to ShopEasy. Main aapki Hindi ya English mein madad kar sakti hoon. How can I help you today — order tracking, returns, or something else?',
       isStart: true,
       hasError: false,
       isDisconnected: false,
     },
   },
   {
-    id: 'billing_inquiry',
+    id: 'order_lookup',
     type: 'custom',
-    position: { x: 50, y: 200 },
+    position: { x: 0, y: 250 },
     data: {
-      label: 'billing_inquiry',
-      description: 'Handle billing and payment questions',
-      prompt: 'I can help with billing. Could you tell me more — are you looking to check your balance, update payment method, or dispute a charge?',
+      label: 'order_lookup',
+      description: 'Fetch order status via API using order ID or phone number',
+      prompt: 'Sure, let me look that up. Could you share your order ID or the phone number you placed the order with?',
       isStart: false,
       hasError: false,
       isDisconnected: false,
     },
   },
   {
-    id: 'tech_support',
+    id: 'return_request',
     type: 'custom',
-    position: { x: 400, y: 200 },
+    position: { x: 520, y: 250 },
     data: {
-      label: 'tech_support',
-      description: 'Diagnose and resolve technical issues',
-      prompt: 'Let me help you troubleshoot. Can you describe the issue? For example: app crashes, login problems, slow performance, or connectivity issues.',
+      label: 'return_request',
+      description: 'Process return or exchange request with reason capture',
+      prompt: 'I can help with a return. Could you tell me the item and the reason — is it damaged, wrong item, or you changed your mind?',
       isStart: false,
       hasError: false,
       isDisconnected: false,
     },
   },
   {
-    id: 'account_mgmt',
+    id: 'cod_confirmation',
     type: 'custom',
-    position: { x: 750, y: 200 },
+    position: { x: 1050, y: 250 },
     data: {
-      label: 'account_mgmt',
-      description: 'Manage account settings and profile',
-      prompt: 'Sure, I can help with your account. Would you like to update your profile, change your password, manage notifications, or delete your account?',
+      label: 'cod_confirmation',
+      description: 'Confirm COD order to reduce RTO and fake orders',
+      prompt: 'Hi! I\'m calling from ShopEasy to confirm your recent order of {{item_name}} worth {{amount}}. Can you confirm you\'d like to proceed with Cash on Delivery?',
       isStart: false,
       hasError: false,
       isDisconnected: false,
     },
   },
   {
-    id: 'escalate',
+    id: 'escalate_to_human',
     type: 'custom',
-    position: { x: 150, y: 430 },
+    position: { x: -80, y: 520 },
     data: {
-      label: 'escalate',
-      description: 'Transfer to a human agent for complex cases',
-      prompt: 'I understand this needs more attention. Let me connect you with a specialist. Please hold for a moment while I transfer you.',
+      label: 'escalate_to_human',
+      description: 'Transfer call to human agent with full context',
+      prompt: 'I want to make sure this is handled properly. Let me transfer you to a specialist who can help further. I\'ll share all the details so you don\'t have to repeat yourself.',
       isStart: false,
       hasError: false,
       isDisconnected: false,
     },
   },
   {
-    id: 'collect_feedback',
+    id: 'check_inventory',
     type: 'custom',
-    position: { x: 500, y: 430 },
+    position: { x: 520, y: 520 },
     data: {
-      label: 'collect_feedback',
-      description: 'Gather customer satisfaction feedback',
-      prompt: 'Before we wrap up — on a scale of 1 to 5, how satisfied are you with the support you received today?',
+      label: 'check_inventory',
+      description: 'Call inventory API to check replacement availability',
+      prompt: 'Let me check if we have the replacement in stock. One moment please...',
       isStart: false,
       hasError: false,
       isDisconnected: false,
     },
   },
   {
-    id: 'farewell',
+    id: 'schedule_callback',
     type: 'custom',
-    position: { x: 400, y: 640 },
+    position: { x: 1050, y: 520 },
     data: {
-      label: 'farewell',
-      description: 'End the conversation gracefully',
-      prompt: 'Thank you for contacting Acme Support! If you need anything else, don\'t hesitate to reach out. Have a great day!',
+      label: 'schedule_callback',
+      description: 'Schedule a follow-up callback if customer is busy',
+      prompt: 'No worries! When would be a good time to call you back? I can schedule a callback at your convenience.',
+      isStart: false,
+      hasError: false,
+      isDisconnected: false,
+    },
+  },
+  {
+    id: 'collect_csat',
+    type: 'custom',
+    position: { x: 300, y: 790 },
+    data: {
+      label: 'collect_csat',
+      description: 'Gather customer satisfaction score and feedback',
+      prompt: 'Thank you! Before we go — on a scale of 1 to 5, how would you rate this experience? Your feedback helps us improve.',
+      isStart: false,
+      hasError: false,
+      isDisconnected: false,
+    },
+  },
+  {
+    id: 'end_call',
+    type: 'custom',
+    position: { x: 620, y: 1040 },
+    data: {
+      label: 'end_call',
+      description: 'End conversation and trigger post-call webhook',
+      prompt: 'Thank you for calling ShopEasy! Aapka din shubh ho. Goodbye!',
       isStart: false,
       hasError: false,
       isDisconnected: false,
@@ -146,177 +177,247 @@ const defaultNodes: RFNode[] = [
 ];
 
 const defaultEdges: RFEdge[] = [
-  { id: 'e-welcome-billing', source: 'welcome', target: 'billing_inquiry', type: 'condition', data: { condition: 'user mentions billing or payment', parameters: {} } },
-  { id: 'e-welcome-tech', source: 'welcome', target: 'tech_support', type: 'condition', data: { condition: 'user reports a technical issue', parameters: {} } },
-  { id: 'e-welcome-account', source: 'welcome', target: 'account_mgmt', type: 'condition', data: { condition: 'user asks about account settings', parameters: {} } },
-  { id: 'e-billing-escalate', source: 'billing_inquiry', target: 'escalate', type: 'condition', data: { condition: 'issue is complex or unresolved', parameters: {} } },
-  { id: 'e-billing-feedback', source: 'billing_inquiry', target: 'collect_feedback', type: 'condition', data: { condition: 'issue resolved successfully', parameters: {} } },
-  { id: 'e-tech-escalate', source: 'tech_support', target: 'escalate', type: 'condition', data: { condition: 'troubleshooting fails after 2 attempts', parameters: {} } },
-  { id: 'e-tech-feedback', source: 'tech_support', target: 'collect_feedback', type: 'condition', data: { condition: 'issue resolved successfully', parameters: {} } },
-  { id: 'e-account-feedback', source: 'account_mgmt', target: 'collect_feedback', type: 'condition', data: { condition: 'changes completed', parameters: {} } },
-  { id: 'e-escalate-farewell', source: 'escalate', target: 'farewell', type: 'condition', data: { condition: 'agent transfer complete', parameters: {} } },
-  { id: 'e-feedback-farewell', source: 'collect_feedback', target: 'farewell', type: 'condition', data: { condition: 'feedback received', parameters: {} } },
+  // From greet_caller
+  { id: 'e-greet-order', source: 'greet_caller', target: 'order_lookup', type: 'condition', data: { condition: 'caller asks about order status', parameters: { lang: 'auto-detect' } } },
+  { id: 'e-greet-return', source: 'greet_caller', target: 'return_request', type: 'condition', data: { condition: 'caller wants return or exchange', parameters: { lang: 'auto-detect' } } },
+  { id: 'e-greet-cod', source: 'greet_caller', target: 'cod_confirmation', type: 'condition', data: { condition: 'outbound campaign: COD verification', parameters: { campaign_id: 'cod_q1' } } },
+  // From order_lookup
+  { id: 'e-order-escalate', source: 'order_lookup', target: 'escalate_to_human', type: 'condition', data: { condition: 'order issue needs manual intervention', parameters: {} } },
+  { id: 'e-order-csat', source: 'order_lookup', target: 'collect_csat', type: 'condition', data: { condition: 'status shared successfully', parameters: {} } },
+  // From return_request
+  { id: 'e-return-inventory', source: 'return_request', target: 'check_inventory', type: 'condition', data: { condition: 'customer wants exchange', parameters: {} } },
+  { id: 'e-return-csat', source: 'return_request', target: 'collect_csat', type: 'condition', data: { condition: 'refund initiated', parameters: {} } },
+  // From cod_confirmation
+  { id: 'e-cod-end', source: 'cod_confirmation', target: 'end_call', type: 'condition', data: { condition: 'order confirmed by customer', parameters: {} } },
+  { id: 'e-cod-callback', source: 'cod_confirmation', target: 'schedule_callback', type: 'condition', data: { condition: 'customer busy or not reachable', parameters: { retry_count: '1' } } },
+  // From check_inventory
+  { id: 'e-inv-csat', source: 'check_inventory', target: 'collect_csat', type: 'condition', data: { condition: 'replacement available and scheduled', parameters: {} } },
+  { id: 'e-inv-escalate', source: 'check_inventory', target: 'escalate_to_human', type: 'condition', data: { condition: 'item out of stock', parameters: {} } },
+  // From escalate & schedule
+  { id: 'e-escalate-end', source: 'escalate_to_human', target: 'end_call', type: 'condition', data: { condition: 'transferred to agent', parameters: {} } },
+  { id: 'e-callback-end', source: 'schedule_callback', target: 'end_call', type: 'condition', data: { condition: 'callback scheduled', parameters: {} } },
+  // From collect_csat
+  { id: 'e-csat-end', source: 'collect_csat', target: 'end_call', type: 'condition', data: { condition: 'feedback recorded', parameters: {} } },
 ];
 // ─────────────────────────────────────────────────────────────────────
 
-export const useFlowStore = create<FlowStore>((set, get) => ({
-  nodes: defaultNodes,
-  edges: defaultEdges,
-  selectedNodeId: null,
-  startNodeId: 'welcome',
+const STORAGE_KEY = 'flow-builder-save';
 
-  onNodesChange: (changes) => {
-    set({ nodes: applyNodeChanges(changes, get().nodes) });
-  },
+function loadInitialState(): { nodes: RFNode[]; edges: RFEdge[]; startNodeId: string | null } {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed.nodes && Array.isArray(parsed.nodes) && parsed.nodes.length > 0) {
+        return {
+          nodes: parsed.nodes,
+          edges: parsed.edges ?? [],
+          startNodeId: parsed.startNodeId ?? null,
+        };
+      }
+    }
+  } catch {
+    // Corrupted data — fall through to defaults
+  }
+  return { nodes: defaultNodes, edges: defaultEdges, startNodeId: 'greet_caller' };
+}
 
-  onEdgesChange: (changes) => {
-    set({ edges: applyEdgeChanges(changes, get().edges) });
-  },
+const initial = loadInitialState();
 
-  onConnect: (connection) => {
-    const newEdge: RFEdge = {
-      id: generateEdgeId(),
-      source: connection.source,
-      target: connection.target,
-      type: 'condition',
-      data: { condition: '', parameters: {} },
-    };
-    set({ edges: addEdge(newEdge, get().edges) });
-  },
+export const useFlowStore = create<FlowStore>()(
+  temporal(
+    (set, get) => ({
+      nodes: initial.nodes,
+      edges: initial.edges,
+      selectedNodeId: null,
+      startNodeId: initial.startNodeId,
 
-  addNode: (position) => {
-    const id = generateNodeId();
-    const { nodes, startNodeId } = get();
-    const isFirst = nodes.length === 0;
-    const newNode: RFNode = {
-      id,
-      type: 'custom',
-      position: position ?? { x: 250 + nodes.length * 50, y: 150 + nodes.length * 50 },
-      data: {
-        label: id,
-        description: '',
-        prompt: '',
-        isStart: isFirst,
-        hasError: false,
-        isDisconnected: false,
+      onNodesChange: (changes) => {
+        set({ nodes: applyNodeChanges(changes, get().nodes) });
       },
-    };
-    set({
-      nodes: [...nodes, newNode],
-      startNodeId: isFirst ? id : startNodeId,
-    });
-  },
 
-  updateNodeData: (nodeId, data) => {
-    set({
-      nodes: get().nodes.map((n) =>
-        n.id === nodeId ? { ...n, data: { ...n.data, ...data } } : n
-      ),
-    });
-  },
+      onEdgesChange: (changes) => {
+        set({ edges: applyEdgeChanges(changes, get().edges) });
+      },
 
-  updateNodeId: (oldId, newId) => {
-    const trimmed = newId.trim();
-    if (!trimmed || trimmed === oldId) return false;
-    const { nodes, edges, startNodeId, selectedNodeId } = get();
-    if (nodes.some((n) => n.id !== oldId && n.id === trimmed)) return false;
+      onConnect: (connection) => {
+        const newEdge: RFEdge = {
+          id: generateEdgeId(),
+          source: connection.source,
+          target: connection.target,
+          type: 'condition',
+          data: { condition: '', parameters: {} },
+        };
+        set({ edges: addEdge(newEdge, get().edges) });
+      },
 
-    set({
-      nodes: nodes.map((n) =>
-        n.id === oldId
-          ? { ...n, id: trimmed, data: { ...n.data, label: trimmed } }
-          : n
-      ),
-      edges: edges.map((e) => ({
-        ...e,
-        id: e.source === oldId || e.target === oldId ? generateEdgeId() : e.id,
-        source: e.source === oldId ? trimmed : e.source,
-        target: e.target === oldId ? trimmed : e.target,
-      })),
-      startNodeId: startNodeId === oldId ? trimmed : startNodeId,
-      selectedNodeId: selectedNodeId === oldId ? trimmed : selectedNodeId,
-    });
-    return true;
-  },
+      addNode: (position) => {
+        const id = generateNodeId();
+        const { nodes, startNodeId } = get();
+        const isFirst = nodes.length === 0;
+        const newNode: RFNode = {
+          id,
+          type: 'custom',
+          position: position ?? { x: 250 + nodes.length * 50, y: 150 + nodes.length * 50 },
+          data: {
+            label: id,
+            description: '',
+            prompt: '',
+            isStart: isFirst,
+            hasError: false,
+            isDisconnected: false,
+          },
+        };
+        set({
+          nodes: [...nodes, newNode],
+          startNodeId: isFirst ? id : startNodeId,
+        });
+      },
 
-  deleteNode: (nodeId) => {
-    const { nodes, edges, startNodeId, selectedNodeId } = get();
-    set({
-      nodes: nodes.filter((n) => n.id !== nodeId),
-      edges: edges.filter((e) => e.source !== nodeId && e.target !== nodeId),
-      startNodeId: startNodeId === nodeId ? null : startNodeId,
-      selectedNodeId: selectedNodeId === nodeId ? null : selectedNodeId,
-    });
-  },
+      updateNodeData: (nodeId, data) => {
+        set({
+          nodes: get().nodes.map((n) =>
+            n.id === nodeId ? { ...n, data: { ...n.data, ...data } } : n
+          ),
+        });
+      },
 
-  setStartNode: (nodeId) => {
-    set({
-      startNodeId: nodeId,
-      nodes: get().nodes.map((n) => ({
-        ...n,
-        data: { ...n.data, isStart: n.id === nodeId },
-      })),
-    });
-  },
+      updateNodeId: (oldId, newId) => {
+        const trimmed = newId.trim();
+        if (!trimmed || trimmed === oldId) return false;
+        const { nodes, edges, startNodeId, selectedNodeId } = get();
+        if (nodes.some((n) => n.id !== oldId && n.id === trimmed)) return false;
 
-  addEdgeManually: (sourceId, targetId, condition = '') => {
-    const { edges } = get();
-    // Don't create duplicate edges
-    if (edges.some((e) => e.source === sourceId && e.target === targetId)) return;
-    const newEdge: RFEdge = {
-      id: generateEdgeId(),
-      source: sourceId,
-      target: targetId,
-      type: 'condition',
-      data: { condition, parameters: {} },
-    };
-    set({ edges: [...edges, newEdge] });
-  },
+        set({
+          nodes: nodes.map((n) =>
+            n.id === oldId
+              ? { ...n, id: trimmed, data: { ...n.data, label: trimmed } }
+              : n
+          ),
+          edges: edges.map((e) => ({
+            ...e,
+            id: e.source === oldId || e.target === oldId ? generateEdgeId() : e.id,
+            source: e.source === oldId ? trimmed : e.source,
+            target: e.target === oldId ? trimmed : e.target,
+          })),
+          startNodeId: startNodeId === oldId ? trimmed : startNodeId,
+          selectedNodeId: selectedNodeId === oldId ? trimmed : selectedNodeId,
+        });
+        return true;
+      },
 
-  updateEdgeData: (edgeId, data) => {
-    set({
-      edges: get().edges.map((e) =>
-        e.id === edgeId ? { ...e, data: { ...e.data!, ...data } } : e
-      ),
-    });
-  },
+      deleteNode: (nodeId) => {
+        const { nodes, edges, startNodeId, selectedNodeId } = get();
+        set({
+          nodes: nodes.filter((n) => n.id !== nodeId),
+          edges: edges.filter((e) => e.source !== nodeId && e.target !== nodeId),
+          startNodeId: startNodeId === nodeId ? null : startNodeId,
+          selectedNodeId: selectedNodeId === nodeId ? null : selectedNodeId,
+        });
+      },
 
-  updateEdgeTarget: (edgeId, newTargetId) => {
-    set({
-      edges: get().edges.map((e) =>
-        e.id === edgeId ? { ...e, target: newTargetId } : e
-      ),
-    });
-  },
+      setStartNode: (nodeId) => {
+        set({
+          startNodeId: nodeId,
+          nodes: get().nodes.map((n) => ({
+            ...n,
+            data: { ...n.data, isStart: n.id === nodeId },
+          })),
+        });
+      },
 
-  deleteEdge: (edgeId) => {
-    set({ edges: get().edges.filter((e) => e.id !== edgeId) });
-  },
+      addEdgeManually: (sourceId, targetId, condition = '') => {
+        const { edges } = get();
+        if (edges.some((e) => e.source === sourceId && e.target === targetId)) return;
+        const newEdge: RFEdge = {
+          id: generateEdgeId(),
+          source: sourceId,
+          target: targetId,
+          type: 'condition',
+          data: { condition, parameters: {} },
+        };
+        set({ edges: [...edges, newEdge] });
+      },
 
-  setSelectedNodeId: (nodeId) => {
-    set({ selectedNodeId: nodeId });
-  },
+      updateEdgeData: (edgeId, data) => {
+        set({
+          edges: get().edges.map((e) =>
+            e.id === edgeId ? { ...e, data: { ...e.data!, ...data } } : e
+          ),
+        });
+      },
 
-  importFlow: (nodes, edges, startNodeId) => {
-    set({ nodes, edges, startNodeId, selectedNodeId: null });
-  },
+      updateEdgeTarget: (edgeId, newTargetId) => {
+        set({
+          edges: get().edges.map((e) =>
+            e.id === edgeId ? { ...e, target: newTargetId } : e
+          ),
+        });
+      },
 
-  clearCanvas: () => {
-    set({ nodes: [], edges: [], selectedNodeId: null, startNodeId: null });
-  },
+      deleteEdge: (edgeId) => {
+        set({ edges: get().edges.filter((e) => e.id !== edgeId) });
+      },
 
-  deleteElements: (nodesToDelete, edgesToDelete) => {
-    const { nodes, edges, startNodeId, selectedNodeId } = get();
-    const nodeIds = new Set(nodesToDelete.map((n) => n.id));
-    const edgeIds = new Set(edgesToDelete.map((e) => e.id));
+      setSelectedNodeId: (nodeId) => {
+        set({ selectedNodeId: nodeId });
+      },
 
-    set({
-      nodes: nodes.filter((n) => !nodeIds.has(n.id)),
-      edges: edges.filter(
-        (e) => !edgeIds.has(e.id) && !nodeIds.has(e.source) && !nodeIds.has(e.target)
-      ),
-      startNodeId: startNodeId && nodeIds.has(startNodeId) ? null : startNodeId,
-      selectedNodeId: selectedNodeId && nodeIds.has(selectedNodeId) ? null : selectedNodeId,
-    });
-  },
-}));
+      importFlow: (nodes, edges, startNodeId) => {
+        set({ nodes, edges, startNodeId, selectedNodeId: null });
+      },
+
+      clearCanvas: () => {
+        set({ nodes: [], edges: [], selectedNodeId: null, startNodeId: null });
+      },
+
+      deleteElements: (nodesToDelete, edgesToDelete) => {
+        const { nodes, edges, startNodeId, selectedNodeId } = get();
+        const nodeIds = new Set(nodesToDelete.map((n) => n.id));
+        const edgeIds = new Set(edgesToDelete.map((e) => e.id));
+
+        set({
+          nodes: nodes.filter((n) => !nodeIds.has(n.id)),
+          edges: edges.filter(
+            (e) => !edgeIds.has(e.id) && !nodeIds.has(e.source) && !nodeIds.has(e.target)
+          ),
+          startNodeId: startNodeId && nodeIds.has(startNodeId) ? null : startNodeId,
+          selectedNodeId: selectedNodeId && nodeIds.has(selectedNodeId) ? null : selectedNodeId,
+        });
+      },
+
+      saveToLocalStorage: () => {
+        const { nodes, edges, startNodeId } = get();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ nodes, edges, startNodeId }));
+      },
+
+      loadFromLocalStorage: () => {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return false;
+          const parsed = JSON.parse(raw);
+          if (parsed.nodes && Array.isArray(parsed.nodes)) {
+            set({
+              nodes: parsed.nodes,
+              edges: parsed.edges ?? [],
+              startNodeId: parsed.startNodeId ?? null,
+              selectedNodeId: null,
+            });
+            return true;
+          }
+        } catch {
+          // ignore
+        }
+        return false;
+      },
+    }),
+    {
+      limit: 50,
+      partialize: (state) => ({
+        nodes: state.nodes,
+        edges: state.edges,
+        startNodeId: state.startNodeId,
+      }),
+    }
+  )
+);

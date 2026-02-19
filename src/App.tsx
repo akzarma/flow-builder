@@ -34,7 +34,7 @@ function AppContent() {
 
   return (
     <div className="h-screen flex flex-col overflow-hidden">
-      <Toolbar onDownload={handleDownload} onCopy={handleCopy} />
+      <Toolbar />
       <div className="flex-1 flex overflow-hidden">
         <div className="flex-1 relative">
           <FlowCanvas />

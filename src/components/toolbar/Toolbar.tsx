@@ -1,23 +1,30 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useSyncExternalStore } from 'react';
 import { useFlowStore } from '../../store/flow-store';
 import { useValidationStore } from '../../store/validation-store';
-import { Plus, Upload, Download, Trash2, AlertCircle, CheckCircle } from 'lucide-react';
+import { Plus, Upload, Trash2, AlertCircle, CheckCircle, Undo2, Redo2, Save } from 'lucide-react';
 import { ImportDialog } from './ImportDialog';
 
-interface ToolbarProps {
-  onDownload: () => void;
-  onCopy: () => void;
-}
-
-export function Toolbar({ onDownload, onCopy }: ToolbarProps) {
+export function Toolbar() {
   const addNode = useFlowStore((s) => s.addNode);
   const clearCanvas = useFlowStore((s) => s.clearCanvas);
   const nodeCount = useFlowStore((s) => s.nodes.length);
+  const saveToLocalStorage = useFlowStore((s) => s.saveToLocalStorage);
   const errors = useValidationStore((s) => s.errors);
   const isValid = useValidationStore((s) => s.isValid);
 
+  // Subscribe to temporal store for undo/redo availability
+  const canUndo = useSyncExternalStore(
+    useFlowStore.temporal.subscribe,
+    () => useFlowStore.temporal.getState().pastStates.length > 0
+  );
+  const canRedo = useSyncExternalStore(
+    useFlowStore.temporal.subscribe,
+    () => useFlowStore.temporal.getState().futureStates.length > 0
+  );
+
   const [showImport, setShowImport] = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [saveFlash, setSaveFlash] = useState(false);
 
   const errorCount = errors.filter((e) => e.type === 'error').length;
   const warningCount = errors.filter((e) => e.type === 'warning').length;
@@ -25,6 +32,20 @@ export function Toolbar({ onDownload, onCopy }: ToolbarProps) {
   const handleAddNode = useCallback(() => {
     addNode();
   }, [addNode]);
+
+  const handleUndo = useCallback(() => {
+    useFlowStore.temporal.getState().undo();
+  }, []);
+
+  const handleRedo = useCallback(() => {
+    useFlowStore.temporal.getState().redo();
+  }, []);
+
+  const handleSave = useCallback(() => {
+    saveToLocalStorage();
+    setSaveFlash(true);
+    setTimeout(() => setSaveFlash(false), 1500);
+  }, [saveToLocalStorage]);
 
   const handleClear = useCallback(() => {
     if (nodeCount === 0) return;
@@ -56,27 +77,50 @@ export function Toolbar({ onDownload, onCopy }: ToolbarProps) {
             Add Node
           </button>
 
+          {/* Separator */}
+          <div className="w-px h-5 bg-border mx-1" />
+
+          {/* Undo / Redo */}
+          <button
+            onClick={handleUndo}
+            disabled={!canUndo}
+            className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            title="Undo (Ctrl+Z)"
+          >
+            <Undo2 size={15} />
+          </button>
+          <button
+            onClick={handleRedo}
+            disabled={!canRedo}
+            className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            title="Redo (Ctrl+Shift+Z)"
+          >
+            <Redo2 size={15} />
+          </button>
+
+          {/* Separator */}
+          <div className="w-px h-5 bg-border mx-1" />
+
+          {/* Save */}
+          <button
+            onClick={handleSave}
+            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+              saveFlash
+                ? 'bg-success-light text-success'
+                : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+            }`}
+            title="Save to browser (Ctrl+S)"
+          >
+            <Save size={14} />
+            {saveFlash ? 'Saved!' : 'Save'}
+          </button>
+
           <button
             onClick={() => setShowImport(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
           >
             <Upload size={14} />
             Import
-          </button>
-
-          <button
-            onClick={onDownload}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-          >
-            <Download size={14} />
-            Export
-          </button>
-
-          <button
-            onClick={onCopy}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-          >
-            Copy JSON
           </button>
         </div>
 
